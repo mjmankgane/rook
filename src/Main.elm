@@ -1,22 +1,24 @@
 module Main exposing (..)
 
 import Browser
+import Browser.Events
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
+import Json.Decode as D
 import Random
 import String
-import Json.Decode as D
-import Browser.Events
+
 
 
 -- ============================================================
 -- 1. DATA TYPES
 -- ============================================================
 
+
 {-| A position on the board: file (column) 0-7, rank (row) 0-7.
-    File 0 = A, File 7 = H
-    Rank 0 = 8 (top), Rank 7 = 1 (bottom)
+File 0 = A, File 7 = H
+Rank 0 = 8 (top), Rank 7 = 1 (bottom)
 -}
 type alias Position =
     { file : Int
@@ -25,7 +27,7 @@ type alias Position =
 
 
 {-| A knight is either K (Player 1) or J (Player 2).
-    This is a sum type with arity 0 (Slide 15).
+This is a sum type with arity 0 (Slide 15).
 -}
 type KnightId
     = K
@@ -40,7 +42,7 @@ type Player
 
 
 {-| Directions for the first keypress.
-    This is a sum type (Slide 15).
+This is a sum type (Slide 15).
 -}
 type Direction
     = Up
@@ -58,13 +60,13 @@ type GameStatus
 
 
 {-| The complete game state.
-    This is a product type (record) (Slide 13).
+This is a product type (record) (Slide 13).
 -}
 type alias Model =
     { knightK : Position
     , knightJ : Position
     , currentPlayer : Player
-    , pendingKey : Maybe Direction  -- The first key of the two-keypress combo
+    , pendingKey : Maybe Direction -- The first key of the two-keypress combo
     , message : String
     , status : GameStatus
     }
@@ -79,9 +81,11 @@ type Msg
     | NewPositions ( Position, Position )
 
 
+
 -- ============================================================
 -- 2. CONSTANTS
 -- ============================================================
+
 
 boardSize : Int
 boardSize =
@@ -98,12 +102,14 @@ ranks =
     [ "8", "7", "6", "5", "4", "3", "2", "1" ]
 
 
+
 -- ============================================================
 -- 3. KNIGHT MOVEMENT (Slide 32-33: Recursion)
 -- ============================================================
 
+
 {-| All 8 possible L-shaped knight moves as offsets.
-    Each tuple is (fileOffset, rankOffset).
+Each tuple is (fileOffset, rankOffset).
 -}
 knightMoves : List ( Int, Int )
 knightMoves =
@@ -119,7 +125,7 @@ knightMoves =
 
 
 {-| Apply a move to a position, returning Nothing if it goes off the board.
-    This uses pattern matching (Slide 27).
+This uses pattern matching (Slide 27).
 -}
 applyMove : Position -> ( Int, Int ) -> Maybe Position
 applyMove pos ( fileOffset, rankOffset ) =
@@ -138,7 +144,7 @@ applyMove pos ( fileOffset, rankOffset ) =
 
 
 {-| Get all valid moves for a knight at a given position.
-    Uses List.filterMap (Slide 44-46) to apply each move and keep only valid ones.
+Uses List.filterMap (Slide 44-46) to apply each move and keep only valid ones.
 -}
 validMoves : Position -> List Position
 validMoves pos =
@@ -166,7 +172,7 @@ isOccupied pos model =
 
 
 {-| Execute a move for the current player.
-    Returns Just newPosition if valid and not occupied by own knight.
+Returns Just newPosition if valid and not occupied by own knight.
 -}
 executeMove : Direction -> Direction -> Model -> Maybe Position
 executeMove firstKey secondKey model =
@@ -233,9 +239,11 @@ executeMove firstKey secondKey model =
             Nothing
 
 
+
 -- ============================================================
 -- 4. RANDOM POSITION GENERATION
 -- ============================================================
+
 
 {-| Generate a random position.
 -}
@@ -247,7 +255,7 @@ randomPosition =
 
 
 {-| Generate two different random positions.
-    This uses Random.andThen to ensure they are different.
+This uses Random.andThen to ensure they are different.
 -}
 randomPositions : Random.Generator ( Position, Position )
 randomPositions =
@@ -274,12 +282,14 @@ newPositionsCmd =
     Random.generate NewPositions randomPositions
 
 
+
 -- ============================================================
 -- 5. ASCII BOARD RENDERER
 -- ============================================================
 
+
 {-| Render the board as a list of strings.
-    This uses List.map and List.foldl (Slide 44-46).
+This uses List.map and List.foldl (Slide 44-46).
 -}
 boardAscii : Model -> List String
 boardAscii model =
@@ -307,7 +317,8 @@ boardAscii model =
                             )
             in
             -- Add the rank label at the start
-            (String.fromInt (boardSize - rank) ++ " ") :: cells
+            (String.fromInt (boardSize - rank) ++ " ")
+                :: cells
                 |> String.join " "
 
         -- Build all rows (rank 0 = top, rank 7 = bottom)
@@ -317,7 +328,8 @@ boardAscii model =
 
         -- Add the file labels at the bottom
         fileLabels =
-            "  " :: List.map String.toLower files
+            "  "
+                :: List.map String.toLower files
                 |> String.join " "
     in
     rows ++ [ fileLabels ]
@@ -344,9 +356,11 @@ viewBoard model =
         [ div [] (List.map (\line -> div [] [ text line ]) boardLines) ]
 
 
+
 -- ============================================================
 -- 6. VIEW (Slide 10, 45)
 -- ============================================================
+
 
 view : Model -> Html Msg
 view model =
@@ -446,9 +460,11 @@ viewControls =
         ]
 
 
+
 -- ============================================================
 -- 7. UPDATE (Slide 10, 45)
 -- ============================================================
+
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
@@ -577,9 +593,11 @@ update msg model =
             ( model, newPositionsCmd )
 
 
+
 -- ============================================================
 -- 8. SUBSCRIPTIONS (Keyboard Input)
 -- ============================================================
+
 
 keyDecoder : D.Decoder Msg
 keyDecoder =
@@ -612,9 +630,11 @@ subscriptions model =
     Browser.Events.onKeyDown keyDecoder
 
 
+
 -- ============================================================
 -- 9. INIT
 -- ============================================================
+
 
 init : () -> ( Model, Cmd Msg )
 init _ =
@@ -629,9 +649,11 @@ init _ =
     )
 
 
+
 -- ============================================================
 -- 10. MAIN
 -- ============================================================
+
 
 main : Program () Model Msg
 main =
@@ -641,6 +663,7 @@ main =
         , update = update
         , subscriptions = subscriptions
         }
+
 
 
 -- ============================================================
