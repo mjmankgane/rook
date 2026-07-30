@@ -69,6 +69,7 @@ type alias Model =
     , pendingKey : Maybe Direction -- The first key of the two-keypress combo
     , message : String
     , status : GameStatus
+    , minStartDistance : Int
     }
 
 
@@ -241,7 +242,28 @@ executeMove firstKey secondKey model =
 
 
 -- ============================================================
--- 4. RANDOM POSITION GENERATION
+-- 4. DISTANCE HELPER FUNCTIONS
+-- ============================================================
+-- Calculate Manhattan distance between two positions
+
+
+manhattanDistance : Position -> Position -> Int
+manhattanDistance pos1 pos2 =
+    abs (pos1.file - pos2.file) + abs (pos1.rank - pos2.rank)
+
+
+
+-- Check if two positions are at least N squares apart
+
+
+isFarEnough : Int -> Position -> Position -> Bool
+isFarEnough minDistance pos1 pos2 =
+    manhattanDistance pos1 pos2 >= minDistance
+
+
+
+-- ============================================================
+-- 5. RANDOM POSITION GENERATION
 -- ============================================================
 
 
@@ -275,16 +297,40 @@ randomPositions =
         randomPosition
 
 
+
+{- | Now with constraint: Random placement of each player's knight must be at
+   least 4 squares away from the other player.
+-}
+
+
+randomPositionsWithDistance : Int -> Random.Generator ( Position, Position )
+randomPositionsWithDistance minDistance =
+    Random.andThen
+        (\pos1 ->
+            Random.andThen
+                (\pos2 ->
+                    if isFarEnough minDistance pos1 pos2 then
+                        Random.constant ( pos1, pos2 )
+
+                    else
+                        -- Try again!
+                        randomPositionsWithDistance minDistance
+                )
+                randomPosition
+        )
+        randomPosition
+
+
 {-| A command to generate new random positions.
 -}
-newPositionsCmd : Cmd Msg
-newPositionsCmd =
-    Random.generate NewPositions randomPositions
+newPositionsCmd : Model -> Cmd Msg
+newPositionsCmd model =
+    Random.generate NewPositions ( randomPositionsWithDistance model.minStartDistance )
 
 
 
 -- ============================================================
--- 5. ASCII BOARD RENDERER
+-- 6. ASCII BOARD RENDERER
 -- ============================================================
 
 
@@ -358,7 +404,7 @@ viewBoard model =
 
 
 -- ============================================================
--- 6. VIEW (Slide 10, 45)
+-- 7. VIEW (Slide 10, 45)
 -- ============================================================
 
 
@@ -462,14 +508,14 @@ viewControls =
 
 
 -- ============================================================
--- 7. UPDATE (Slide 10, 45)
+-- 8. UPDATE (Slide 10, 45)
 -- ============================================================
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
-        NewPositions ( posK, posJ ) ->
+        NewPositions ( posK, posJ )  ->
             -- Start a new game with random positions
             ( { knightK = posK
               , knightJ = posJ
@@ -477,6 +523,7 @@ update msg model =
               , pendingKey = Nothing
               , message = "Game started! Player 1 (K) moves first."
               , status = Playing
+              , minStartDistance = model.minStartDistance
               }
             , Cmd.none
             )
@@ -590,12 +637,12 @@ update msg model =
             )
 
         Reset ->
-            ( model, newPositionsCmd )
+            ( model, newPositionsCmd model)
 
 
 
 -- ============================================================
--- 8. SUBSCRIPTIONS (Keyboard Input)
+-- 9. SUBSCRIPTIONS (Keyboard Input)
 -- ============================================================
 
 
@@ -632,26 +679,30 @@ subscriptions model =
 
 
 -- ============================================================
--- 9. INIT
+-- 10. INIT
 -- ============================================================
 
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { knightK = { file = 0, rank = 0 }
-      , knightJ = { file = 7, rank = 7 }
-      , currentPlayer = Player1
-      , pendingKey = Nothing
-      , message = "Loading random positions..."
-      , status = Playing
-      }
-    , newPositionsCmd
-    )
+    let
+        initialModel =
+            { knightK = { file = 0, rank = 0 }
+            , knightJ = { file = 7, rank = 7 }
+            , currentPlayer = Player1
+            , pendingKey = Nothing
+            , message = "Loading random positions..."
+            , status = Playing
+            , minStartDistance = 4
+            }
+    in
+    ( initialModel, newPositionsCmd initialModel)
+            
 
 
 
 -- ============================================================
--- 10. MAIN
+-- 11. MAIN
 -- ============================================================
 
 
@@ -667,7 +718,7 @@ main =
 
 
 -- ============================================================
--- 11. EXPLANATION OF CONCEPTS USED
+-- 12. EXPLANATION OF CONCEPTS USED
 -- ============================================================
 {-
    This game demonstrates several key functional programming concepts:
